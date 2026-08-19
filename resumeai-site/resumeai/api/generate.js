@@ -8,9 +8,17 @@ export default async function handler(req, res) {
   const key = process.env.GROQ_API_KEY;
   if (!key) { res.status(500).json({ error: "Missing GROQ_API_KEY" }); return; }
 
-  const body = req.body || {};
-  const system = body.system || "You are a helpful assistant.";
-  const messages = Array.isArray(body.messages) ? body.messages : [{ role: "user", content: "Hello" }];
+  let body = {};
+  try {
+    if (typeof req.body === "string") {
+      body = JSON.parse(req.body);
+    } else if (req.body && typeof req.body === "object") {
+      body = req.body;
+    }
+  } catch(e) {}
+
+  const system = body.system || "You are a helpful resume writer.";
+  const messages = Array.isArray(body.messages) ? body.messages : [{ role: "user", content: "Write a resume" }];
   const max_tokens = body.max_tokens || 4000;
 
   const groqRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -32,7 +40,7 @@ export default async function handler(req, res) {
   const data = await groqRes.json();
 
   if (!groqRes.ok) {
-    res.status(500).json({ error: data.error?.message || "Groq error", details: data });
+    res.status(500).json({ error: data.error?.message || "Groq error" });
     return;
   }
 
