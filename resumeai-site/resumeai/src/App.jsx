@@ -53,26 +53,27 @@ const sb = {
     });
   },
 
-  async getProfile(userId, token) {
-    const data = await this.req("/rest/v1/profiles?id=eq." + userId + "&select=*", {
+  async getProfile(email, token) {
+    const data = await this.req("/rest/v1/profiles?email=eq." + encodeURIComponent(email) + "&select=*", {
       headers: { "Authorization": "Bearer " + token },
     });
     return Array.isArray(data) ? data[0] : null;
   },
 
-  async upsertProfile(userId, email, token, extra={}) {
+  async upsertProfile(email, token, extra={}) {
     return this.req("/rest/v1/profiles", {
       method: "POST",
       headers: {
         "Authorization": "Bearer " + token,
         "Prefer": "resolution=merge-duplicates",
+        "on-conflict": "email",
       },
-      body: JSON.stringify({ id: userId, email, ...extra }),
+      body: JSON.stringify({ email, ...extra }),
     });
   },
 
-  async setPro(userId, token) {
-    return this.req("/rest/v1/profiles?id=eq." + userId, {
+  async setPro(email, token) {
+    return this.req("/rest/v1/profiles?email=eq." + encodeURIComponent(email), {
       method: "PATCH",
       headers: { "Authorization": "Bearer " + token },
       body: JSON.stringify({ is_pro: true }),
@@ -394,8 +395,8 @@ export default function ResumeAI() {
         const token = localStorage.getItem("rai_token");
         if (!token) { setAuthLoading(false); return; }
         const u = await sb.getUser(token);
-        if (u?.id) {
-          const profile = await sb.getProfile(u.id, token);
+        if (u?.email) {
+          const profile = await sb.getProfile(u.email, token);
           setUser({id:u.id, email:u.email, token});
           setIsPro(!!profile?.is_pro);
         }
@@ -426,9 +427,9 @@ export default function ResumeAI() {
       const u = data.user || await sb.getUser(token);
       localStorage.setItem("rai_token", token);
       if (authTab==="signup") {
-        await sb.upsertProfile(u.id, u.email, token);
+        await sb.upsertProfile(u.email, token);
       }
-      const profile = await sb.getProfile(u.id, token);
+      const profile = await sb.getProfile(u.email, token);
       setUser({id:u.id, email:u.email, token});
       setIsPro(!!profile?.is_pro);
       setModal(null);
@@ -452,7 +453,7 @@ export default function ResumeAI() {
     if (!PRO_CODES.includes(trimmed)) { setCodeErr("Invalid code — double check and try again"); return; }
     setCodeErr("");
     try {
-      await sb.setPro(user.id, user.token);
+      await sb.setPro(user.email, user.token);
       setIsPro(true);
       setModal(null); setCode("");
       toast_("Pro activated — unlimited generations unlocked 🔥");
